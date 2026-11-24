@@ -46,7 +46,7 @@ function PDFPreview({ file }: PDFPreviewProps) {
         const loadedPDF = await loadingTask.promise;
 
         if (cancelled) {
-          await loadedPDF.destroy();
+          void loadingTask.destroy();
           return;
         }
 
