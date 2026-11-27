@@ -2,12 +2,14 @@
 import { useEffect, useState } from "react";
 import FileUpload from "./components/FileUpload";
 import PDFPreview from "./components/PDFPreview";
+import OCRPanel from "./components/OCRPanel";
 import "./App.css";
 
 function App() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
 
+  // Create image preview URL
   useEffect(() => {
     if (!selectedFile || selectedFile.type === "application/pdf") {
       setPreviewUrl("");
@@ -30,20 +32,27 @@ function App() {
       <main>
         <FileUpload onFileSelect={setSelectedFile} />
 
-       
-      {selectedFile && (
-        <section className="preview">
-          <h2>Selected File</h2>
-          <p>{selectedFile.name}</p>
+        {selectedFile && (
+          <section className="preview">
+            <h2>Selected File</h2>
+            <p>{selectedFile.name}</p>
 
-          {selectedFile.type === "application/pdf" ? (
-            <PDFPreview file={selectedFile} />
-          ) : (
-            <img src={previewUrl} alt="Document preview" />
-          )}
-        </section>
-      )}
+            {selectedFile.type === "application/pdf" ? (
+              <PDFPreview file={selectedFile} />
+            ) : selectedFile.type.startsWith("image/") ? (
+              <>
+                <img
+                  src={previewUrl}
+                  alt="Document preview"
+                />
 
+                <OCRPanel file={selectedFile} />
+              </>
+            ) : (
+              <p>Unsupported file type.</p>
+            )}
+          </section>
+        )}
       </main>
     </div>
   );

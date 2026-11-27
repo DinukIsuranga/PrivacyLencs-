@@ -118,3 +118,42 @@ main {
   margin-top: 20px;
   object-fit: contain;
 }
+
+
+.ocr-panel {
+  margin-top: 25px;
+  padding: 20px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+}
+
+.ocr-panel button {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 6px;
+  background: #2563eb;
+  color: white;
+  cursor: pointer;
+}
+
+.ocr-panel button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ocr-results {
+  margin-top: 20px;
+}
+
+.ocr-results textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  margin: 10px 0;
+  resize: vertical;
+}
+
+.ocr-panel .error {
+  color: red;
+}
+
