@@ -13,31 +13,38 @@ import {
 
 interface OCRPanelProps {
   file: File;
+  previewUrl: string;
 }
 
-function OCRPanel({ file }: OCRPanelProps) {
+function getItemKey(item: SensitiveItem) {
+  return `${item.type}-${item.start}-${item.end}`;
+}
+
+function OCRPanel({ file, previewUrl }: OCRPanelProps) {
   const [result, setResult] = useState<OCRResult | null>(null);
   const [detectedItems, setDetectedItems] = useState<SensitiveItem[]>([]);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const [imageSize, setImageSize] = useState({
+    width: 0,
+    height: 0,
+  });
 
   const handleOCR = async () => {
     setLoading(true);
     setError("");
     setResult(null);
     setDetectedItems([]);
+    setSelectedKeys([]);
 
     try {
-      // Step 1: Extract text from image
       const ocrResult = await extractTextFromImage(file);
-
-      setResult(ocrResult);
-
-      // Step 2: Detect sensitive information
       const items = detectSensitiveInformation(ocrResult.text);
 
+      setResult(ocrResult);
       setDetectedItems(items);
-
     } catch (err) {
       console.error("OCR Error:", err);
       setError("Unable to extract text from this image.");
@@ -57,9 +64,84 @@ function OCRPanel({ file }: OCRPanelProps) {
     }
   };
 
+  const handleSelectItem = (key: string) => {
+    setSelectedKeys((previous) =>
+      previous.includes(key)
+        ? previous.filter((item) => item !== key)
+        : [...previous, key]
+    );
+  };
+
+  const handleSelectAll = () => {
+    setSelectedKeys(detectedItems.map(getItemKey));
+  };
+
+  const handleClearAll = () => {
+    setSelectedKeys([]);
+  };
+
   return (
     <div className="ocr-panel">
+
       <h3>Image Text Recognition</h3>
+
+      {/* Original image with highlight overlay */}
+      <div className="image-preview-wrapper">
+        <img
+          src={previewUrl}
+          alt="Document preview"
+          className="preview-image"
+          onLoad={(event) => {
+            setImageSize({
+              width: event.currentTarget.naturalWidth,
+              height: event.currentTarget.naturalHeight,
+            });
+          }}
+        />
+
+        {result && imageSize.width > 0 && (
+          <div className="highlight-overlay">
+            {detectedItems.map((item) => {
+              const key = getItemKey(item);
+              const isSelected = selectedKeys.includes(key);
+
+              const matchingWords = result.words.filter(
+                (word) =>
+                  word.start >= 0 &&
+                  word.end > item.start &&
+                  word.start < item.end
+              );
+
+              return matchingWords.map((word, index) => (
+                <span
+                  key={`${key}-${index}`}
+                  className={`highlight-box ${
+                    isSelected ? "selected-highlight" : ""
+                  }`}
+                  title={`${item.type}: ${item.value}`}
+                  style={{
+                    left: `${(word.bbox.x0 / imageSize.width) * 100}%`,
+                    top: `${(word.bbox.y0 / imageSize.height) * 100}%`,
+                    width: `${
+                      ((word.bbox.x1 - word.bbox.x0) /
+                        imageSize.width) *
+                      100
+                    }%`,
+                    height: `${
+                      ((Math.min(
+                        word.bbox.y1 + 30,
+                        imageSize.height
+                      ) - word.bbox.y0) /
+                        imageSize.height) *
+                      100
+                    }%`,
+                  }}
+                />
+              ));
+            })}
+          </div>
+        )}
+      </div>
 
       <button onClick={handleOCR} disabled={loading}>
         {loading ? "Processing..." : "Extract Text"}
@@ -71,15 +153,12 @@ function OCRPanel({ file }: OCRPanelProps) {
 
       {result && (
         <div className="ocr-results">
+
           <h3>OCR Results</h3>
 
-          <p>
-            Confidence: {result.confidence.toFixed(2)}%
-          </p>
+          <p>Confidence: {result.confidence.toFixed(2)}%</p>
 
-          <p>
-            Detected Words: {result.words.length}
-          </p>
+          <p>Detected Words: {result.words.length}</p>
 
           <textarea
             value={result.text}
@@ -91,24 +170,55 @@ function OCRPanel({ file }: OCRPanelProps) {
             Copy Extracted Text
           </button>
 
-          {/* Sensitive Information Results */}
+          {/* Detection Results */}
           <div className="detection-results">
+
             <h3>Sensitive Information Detection</h3>
 
-            <p>
-              Total Detected: {detectedItems.length}
-            </p>
+            <p>Total Detected: {detectedItems.length}</p>
 
             {detectedItems.length > 0 ? (
-              detectedItems.map((item, index) => (
-                <div className="detected-item" key={`${item.start}-${index}`}>
-                  <strong>{item.type}</strong>
-                  <p>{item.value}</p>
+              <>
+                <div className="selection-controls">
+                  <button onClick={handleSelectAll}>
+                    Select All
+                  </button>
+
+                  <button onClick={handleClearAll}>
+                    Clear All
+                  </button>
                 </div>
-              ))
+
+                {detectedItems.map((item) => {
+                  const key = getItemKey(item);
+
+                  return (
+                    <label
+                      className="detected-item"
+                      key={key}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedKeys.includes(key)}
+                        onChange={() => handleSelectItem(key)}
+                      />
+
+                      <div>
+                        <strong>{item.type}</strong>
+                        <p>{item.value}</p>
+                      </div>
+                    </label>
+                  );
+                })}
+
+                <p>
+                  Selected for redaction: {selectedKeys.length}
+                </p>
+              </>
             ) : (
               <p>No sensitive information detected.</p>
             )}
+
           </div>
         </div>
       )}

@@ -40,14 +40,10 @@ function App() {
             {selectedFile.type === "application/pdf" ? (
               <PDFPreview file={selectedFile} />
             ) : selectedFile.type.startsWith("image/") ? (
-              <>
-                <img
-                  src={previewUrl}
-                  alt="Document preview"
-                />
-
-                <OCRPanel file={selectedFile} />
-              </>
+             <OCRPanel
+                file={selectedFile}
+                previewUrl={previewUrl}
+              />
             ) : (
               <p>Unsupported file type.</p>
             )}

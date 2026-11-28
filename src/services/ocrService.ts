@@ -5,6 +5,8 @@ import { createWorker } from "tesseract.js";
 export interface OCRWord {
   text: string;
   confidence: number;
+  start: number;
+  end: number;
   bbox: {
     x0: number;
     y0: number;
@@ -24,24 +26,20 @@ export interface OCRResult {
 export async function extractTextFromImage(
   imageFile: File
 ): Promise<OCRResult> {
-
-  // Create English OCR worker
   const worker = await createWorker("eng");
 
   try {
-
-    // Recognize image and enable blocks output
     const result = await worker.recognize(
       imageFile,
       {},
       { blocks: true }
     );
 
-    // Get all recognized blocks
+    const fullText = result.data.text;
     const blocks = result.data.blocks ?? [];
 
-    // Extract words from blocks -> paragraphs -> lines
-    const words: OCRWord[] = blocks.flatMap((block) =>
+    // Collect all recognized words
+    const rawWords = blocks.flatMap((block) =>
       block.paragraphs.flatMap((paragraph) =>
         paragraph.lines.flatMap((line) =>
           line.words.map((word) => ({
@@ -58,17 +56,42 @@ export async function extractTextFromImage(
       )
     );
 
-    // Return OCR result
+    // Match OCR words with their positions in extracted text
+    let searchPosition = 0;
+
+    const words: OCRWord[] = rawWords.map((word) => {
+      let start = fullText.indexOf(word.text, searchPosition);
+
+      // Try case-insensitive matching if exact matching fails
+      if (start === -1) {
+        start = fullText.toLowerCase().indexOf(
+          word.text.toLowerCase(),
+          searchPosition
+        );
+      }
+
+      const end = start === -1
+        ? -1
+        : start + word.text.length;
+
+      if (start !== -1) {
+        searchPosition = end;
+      }
+
+      return {
+        ...word,
+        start,
+        end,
+      };
+    });
+
     return {
-      text: result.data.text,
+      text: fullText,
       confidence: result.data.confidence,
-      words: words,
+      words,
     };
 
   } finally {
-
-    // Terminate worker after processing
     await worker.terminate();
-
   }
 }
