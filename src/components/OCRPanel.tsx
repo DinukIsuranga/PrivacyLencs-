@@ -79,6 +79,109 @@ function OCRPanel({ file, previewUrl }: OCRPanelProps) {
   const handleClearAll = () => {
     setSelectedKeys([]);
   };
+  
+const handleRedactAndDownload = async () => {
+  if (!result || selectedKeys.length === 0) {
+    return;
+  }
+
+  try {
+    // Load original image
+    const image = new Image();
+    image.src = previewUrl;
+
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(
+        new Error("Unable to load original image.")
+      );
+    });
+
+    // Create canvas
+    const canvas = document.createElement("canvas");
+
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+
+    const context = canvas.getContext("2d");
+
+    if (!context) {
+      throw new Error("Canvas is not supported.");
+    }
+
+    // Draw original image
+    context.drawImage(image, 0, 0);
+
+    // Get only selected sensitive information
+    const selectedItems = detectedItems.filter((item) =>
+      selectedKeys.includes(getItemKey(item))
+    );
+
+    // Draw permanent black rectangles
+    selectedItems.forEach((item) => {
+      const matchingWords = result.words.filter(
+        (word) =>
+          word.start >= 0 &&
+          word.end > item.start &&
+          word.start < item.end
+      );
+
+      matchingWords.forEach((word) => {
+        const x = Math.max(0, word.bbox.x0 - 2);
+        const y = Math.max(0, word.bbox.y0 - 2);
+
+        const right = Math.min(
+          canvas.width,
+          word.bbox.x1 + 2
+        );
+
+        const bottom = Math.min(
+          canvas.height,
+          word.bbox.y1 + 20
+        );
+
+        context.fillStyle = "#000000";
+
+        context.fillRect(
+          x,
+          y,
+          right - x,
+          bottom - y
+        );
+      });
+    });
+
+    // Export flattened PNG
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((resultBlob) => {
+        if (resultBlob) {
+          resolve(resultBlob);
+        } else {
+          reject(new Error("Image export failed."));
+        }
+      }, "image/png");
+    });
+
+    // Download image
+    const downloadUrl = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+
+    link.href = downloadUrl;
+    link.download =
+      `${file.name.replace(/\.[^/.]+$/, "")}-redacted.png`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    URL.revokeObjectURL(downloadUrl);
+
+  } catch (err) {
+    console.error("Redaction Error:", err);
+    setError("Unable to redact and download the image.");
+  }
+};
 
   return (
     <div className="ocr-panel">
@@ -129,7 +232,7 @@ function OCRPanel({ file, previewUrl }: OCRPanelProps) {
                     }%`,
                     height: `${
                       ((Math.min(
-                        word.bbox.y1 + 30,
+                        word.bbox.y1 + 40,
                         imageSize.height
                       ) - word.bbox.y0) /
                         imageSize.height) *
@@ -214,6 +317,14 @@ function OCRPanel({ file, previewUrl }: OCRPanelProps) {
                 <p>
                   Selected for redaction: {selectedKeys.length}
                 </p>
+
+                <button
+                  onClick={handleRedactAndDownload}
+                  disabled={selectedKeys.length === 0}
+                >
+                  <span>Redact & Download Image</span>
+                </button>
+
               </>
             ) : (
               <p>No sensitive information detected.</p>
