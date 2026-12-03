@@ -4,6 +4,7 @@ import FileUpload from "./components/FileUpload";
 import PDFPreview from "./components/PDFPreview";
 import OCRPanel from "./components/OCRPanel";
 import "./App.css";
+import PDFOCRPanel from "./components/PDFOCRPanel";
 
 function App() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -38,8 +39,11 @@ function App() {
             <p>{selectedFile.name}</p>
 
             {selectedFile.type === "application/pdf" ? (
+  <>
               <PDFPreview file={selectedFile} />
-            ) : selectedFile.type.startsWith("image/") ? (
+              <PDFOCRPanel file={selectedFile} />
+              </>
+              ) : selectedFile.type.startsWith("image/") ? (
              <OCRPanel
                 file={selectedFile}
                 previewUrl={previewUrl}

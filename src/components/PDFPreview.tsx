@@ -25,6 +25,7 @@ function PDFPreview({ file }: PDFPreviewProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Load PDF document
   useEffect(() => {
     let cancelled = false;
     let loadingTask: PDFDocumentLoadingTask | null = null;
@@ -32,6 +33,8 @@ function PDFPreview({ file }: PDFPreviewProps) {
     setLoading(true);
     setError("");
     setPdf(null);
+    setNumPages(0);
+    setPageNumber(1);
 
     const loadPDF = async () => {
       try {
@@ -45,14 +48,10 @@ function PDFPreview({ file }: PDFPreviewProps) {
 
         const loadedPDF = await loadingTask.promise;
 
-        if (cancelled) {
-          void loadingTask.destroy();
-          return;
-        }
+        if (cancelled) return;
 
         setPdf(loadedPDF);
         setNumPages(loadedPDF.numPages);
-        setPageNumber(1);
         setLoading(false);
       } catch {
         if (!cancelled) {
@@ -66,12 +65,14 @@ function PDFPreview({ file }: PDFPreviewProps) {
 
     return () => {
       cancelled = true;
+
       if (loadingTask) {
         void loadingTask.destroy();
       }
     };
   }, [file]);
 
+  // Render selected PDF page
   useEffect(() => {
     if (!pdf || !canvasRef.current) return;
 
@@ -116,9 +117,13 @@ function PDFPreview({ file }: PDFPreviewProps) {
     };
   }, [pdf, pageNumber]);
 
-  if (loading) return <p>Loading PDF...</p>;
+  if (loading) {
+    return <p>Loading PDF...</p>;
+  }
 
-  if (error) return <p className="error">{error}</p>;
+  if (error) {
+    return <p className="error">{error}</p>;
+  }
 
   return (
     <div className="pdf-preview">
@@ -134,10 +139,14 @@ function PDFPreview({ file }: PDFPreviewProps) {
           Previous
         </button>
 
-        <span>Page {pageNumber} of {numPages}</span>
+        <span>
+          Page {pageNumber} of {numPages}
+        </span>
 
         <button
-          onClick={() => setPageNumber((p) => Math.min(numPages, p + 1))}
+          onClick={() =>
+            setPageNumber((p) => Math.min(numPages, p + 1))
+          }
           disabled={pageNumber >= numPages}
         >
           Next
