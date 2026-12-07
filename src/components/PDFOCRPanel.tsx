@@ -18,6 +18,8 @@ import {
   type SensitiveItem,
 } from "../services/detectionService";
 
+import { PDFDocument } from "pdf-lib";
+
 GlobalWorkerOptions.workerSrc = workerSrc;
 
 interface PDFOCRPanelProps {
@@ -40,6 +42,22 @@ function PDFOCRPanel({ file }: PDFOCRPanelProps) {
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
 
+  // Create a unique key for each detected item
+  const getItemKey = (
+    pageNumber: number,
+    item: SensitiveItem
+  ) => `${pageNumber}-${item.start}-${item.end}`;
+
+  // Select or deselect an item
+  const toggleSelection = (key: string) => {
+    setSelectedKeys((previous) =>
+      previous.includes(key)
+        ? previous.filter((item) => item !== key)
+        : [...previous, key]
+    );
+  };
+
+  // Scan PDF and detect sensitive information
   const handlePDFOCR = async () => {
     setProcessing(true);
     setResults([]);
@@ -129,19 +147,154 @@ function PDFOCRPanel({ file }: PDFOCRPanelProps) {
     }
   };
 
-  // Create a unique key for each detected item
-  const getItemKey = (
-    pageNumber: number,
-    item: SensitiveItem
-  ) => `${pageNumber}-${item.start}-${item.end}`;
+  // Export PDF with selected information redacted
+  const handleExportPDF = async () => {
+    if (selectedKeys.length === 0) {
+      setError("Please select at least one item to redact.");
+      return;
+    }
 
-  // Select or deselect an item
-  const toggleSelection = (key: string) => {
-    setSelectedKeys((previous) =>
-      previous.includes(key)
-        ? previous.filter((item) => item !== key)
-        : [...previous, key]
-    );
+    setProcessing(true);
+    setError("");
+    setProgress("Creating redacted PDF...");
+
+    try {
+      const pdfDoc = await PDFDocument.create();
+
+      for (const page of results) {
+        // Load the original rendered PDF page
+        const image = new Image();
+        image.src = page.imageUrl;
+        await image.decode();
+
+        const canvas = document.createElement("canvas");
+        canvas.width = page.width;
+        canvas.height = page.height;
+
+        const context = canvas.getContext("2d");
+
+        if (!context) {
+          throw new Error("Unable to create canvas context.");
+        }
+
+        context.drawImage(image, 0, 0);
+
+        // Find selected sensitive items on this page
+        const selectedItems = page.detectedItems.filter((item) =>
+          selectedKeys.includes(getItemKey(page.pageNumber, item))
+        );
+
+        // Permanently cover selected information
+        context.fillStyle = "#000000";
+
+        for (const item of selectedItems) {
+          const matchingWords = page.ocr.words.filter(
+            (word) =>
+              word.start >= 0 &&
+              word.end > item.start &&
+              word.start < item.end
+          );
+
+          if (matchingWords.length === 0) continue;
+
+          const x0 = Math.min(
+            ...matchingWords.map((word) => word.bbox.x0)
+          );
+
+          const x1 = Math.max(
+            ...matchingWords.map((word) => word.bbox.x1)
+          );
+
+          const yTops = matchingWords
+            .map((word) => word.bbox.y0)
+            .sort((a, b) => a - b);
+
+          const yBottoms = matchingWords
+            .map((word) => word.bbox.y1)
+            .sort((a, b) => a - b);
+
+          const middle = Math.floor(matchingWords.length / 2);
+
+          const y0 = yTops[middle];
+          const y1 = yBottoms[middle];
+
+          const padding = 2;
+
+          const left = Math.max(0, x0 - padding);
+          const top = Math.max(0, y0 - padding);
+          const right = Math.min(page.width, x1 + padding);
+          const bottom = Math.min(page.height, y1 + padding);
+
+          context.fillRect(
+            left,
+            top,
+            right - left,
+            bottom - top
+          );
+        }
+
+        // Convert redacted canvas into PNG
+        const pngBytes = await fetch(
+          canvas.toDataURL("image/png")
+        ).then((response) => response.arrayBuffer());
+
+        const pngImage = await pdfDoc.embedPng(pngBytes);
+
+        // Add redacted page to new PDF
+        const pdfPage = pdfDoc.addPage([
+          page.width,
+          page.height,
+        ]);
+
+        pdfPage.drawImage(pngImage, {
+          x: 0,
+          y: 0,
+          width: page.width,
+          height: page.height,
+        });
+      }
+
+      // Save the new PDF
+      const pdfBytes = await pdfDoc.save();
+
+      // Convert Uint8Array into a compatible ArrayBuffer
+      const pdfBuffer = new ArrayBuffer(pdfBytes.length);
+      new Uint8Array(pdfBuffer).set(pdfBytes);
+
+      const blob = new Blob([pdfBuffer], {
+        type: "application/pdf",
+      });
+
+      // Download the redacted PDF
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = downloadUrl;
+      link.download = "PrivacyLens_Redacted.pdf";
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      // Release the URL after download starts
+      window.setTimeout(() => {
+        URL.revokeObjectURL(downloadUrl);
+      }, 1000);
+
+      setProgress("Redacted PDF exported successfully!");
+    } catch (err) {
+      console.error("PDF export error:", err);
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to export the redacted PDF."
+      );
+
+      setProgress("");
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const totalDetected = results.reduce(
@@ -174,6 +327,16 @@ function PDFOCRPanel({ file }: PDFOCRPanelProps) {
 
           <p>Selected items: {selectedKeys.length}</p>
 
+          {/* Export Redacted PDF Button */}
+          <button
+            onClick={handleExportPDF}
+            disabled={processing || selectedKeys.length === 0}
+          >
+            {processing
+              ? "Processing..."
+              : "Export Redacted PDF"}
+          </button>
+
           {results.map((page) => (
             <div
               key={page.pageNumber}
@@ -196,93 +359,74 @@ function PDFOCRPanel({ file }: PDFOCRPanelProps) {
                       item
                     );
 
-                    const isSelected =
-                      selectedKeys.includes(key);
+                    const isSelected = selectedKeys.includes(key);
 
                     const matchingWords = page.ocr.words.filter(
-                    (word) =>
-                      word.start >= 0 &&
-                      word.end > item.start &&
-                      word.start < item.end
-                  );
-
-                  if (item.type === "EMAIL") {
-                    console.log(
-                      "EMAIL:",
-                      item.value,
-                      "START:",
-                      item.start,
-                      "END:",
-                      item.end
+                      (word) =>
+                        word.start >= 0 &&
+                        word.end > item.start &&
+                        word.start < item.end
                     );
 
-                    console.log(
-                      "MATCHING WORD DETAILS:",
-                      JSON.stringify(
-                        matchingWords.map((word) => ({
-                          text: word.text,
-                          start: word.start,
-                          end: word.end,
-                          x0: word.bbox.x0,
-                          y0: word.bbox.y0,
-                          x1: word.bbox.x1,
-                          y1: word.bbox.y1,
-                        })),
-                        null,
-                        2
-                      )
+                    if (matchingWords.length === 0) return null;
+
+                    // Calculate horizontal boundaries
+                    const x0 = Math.min(
+                      ...matchingWords.map((word) => word.bbox.x0)
                     );
-                  }
 
-                  if (matchingWords.length === 0) return null;
+                    const x1 = Math.max(
+                      ...matchingWords.map((word) => word.bbox.x1)
+                    );
 
-                  // Calculate horizontal boundaries
-                  const x0 = Math.min(
-                    ...matchingWords.map((word) => word.bbox.x0)
-                  );
+                    // Use median values for vertical boundaries
+                    const yTops = matchingWords
+                      .map((word) => word.bbox.y0)
+                      .sort((a, b) => a - b);
 
-                  const x1 = Math.max(
-                    ...matchingWords.map((word) => word.bbox.x1)
-                  );
+                    const yBottoms = matchingWords
+                      .map((word) => word.bbox.y1)
+                      .sort((a, b) => a - b);
 
-                  // Use median values to avoid unusually tall OCR boxes
-                  const yTops = matchingWords
-                    .map((word) => word.bbox.y0)
-                    .sort((a, b) => a - b);
+                    const middle = Math.floor(
+                      matchingWords.length / 2
+                    );
 
-                  const yBottoms = matchingWords
-                    .map((word) => word.bbox.y1)
-                    .sort((a, b) => a - b);
+                    const y0 = yTops[middle];
+                    const y1 = yBottoms[middle];
 
-                  const middle = Math.floor(matchingWords.length / 2);
+                    const paddingX = 2;
+                    const paddingY = 2;
 
-                  const y0 = yTops[middle];
-                  const y1 = yBottoms[middle];
+                    const left = Math.max(0, x0 - paddingX);
+                    const top = Math.max(0, y0 - paddingY);
 
-                  // Small padding
-                  const paddingX = 2;
-                  const paddingY = 2;
+                    const right = Math.min(
+                      page.width,
+                      x1 + paddingX
+                    );
 
-                  const left = Math.max(0, x0 - paddingX);
-                  const top = Math.max(0, y0 - paddingY);
+                    const bottom = Math.min(
+                      page.height,
+                      y1 + paddingY
+                    );
 
-                  const right = Math.min(page.width, x1 + paddingX);
-                  const bottom = Math.min(page.height, y1 + paddingY);
-
-                  return (
-                    <div
-                      key={itemIndex}
-                      className={`pdf-highlight-box ${
-                        isSelected ? "pdf-selected-highlight" : ""
-                      }`}
-                      style={{
-                        left: `${(left / page.width) * 100}%`,
-                        top: `${(top / page.height) * 100}%`,
-                        width: `${((right - left) / page.width) * 100}%`,
-                        height: `${((bottom - top) / page.height) * 100}%`,
-                      }}
-                    />
-                  );
+                    return (
+                      <div
+                        key={itemIndex}
+                        className={`pdf-highlight-box ${
+                          isSelected
+                            ? "pdf-selected-highlight"
+                            : ""
+                        }`}
+                        style={{
+                          left: `${(left / page.width) * 100}%`,
+                          top: `${(top / page.height) * 100}%`,
+                          width: `${((right - left) / page.width) * 100}%`,
+                          height: `${((bottom - top) / page.height) * 100}%`,
+                        }}
+                      />
+                    );
                   })}
                 </div>
               </div>
