@@ -30,12 +30,6 @@ function PDFPreview({ file }: PDFPreviewProps) {
     let cancelled = false;
     let loadingTask: PDFDocumentLoadingTask | null = null;
 
-    setLoading(true);
-    setError("");
-    setPdf(null);
-    setNumPages(0);
-    setPageNumber(1);
-
     const loadPDF = async () => {
       try {
         const buffer = await file.arrayBuffer();

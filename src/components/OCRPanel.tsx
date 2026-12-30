@@ -137,7 +137,7 @@ const handleRedactAndDownload = async () => {
 
         const bottom = Math.min(
           canvas.height,
-          word.bbox.y1 + 20
+          word.bbox.y1 + 2
         );
 
         context.fillStyle = "#000000";
@@ -232,7 +232,7 @@ const handleRedactAndDownload = async () => {
                     }%`,
                     height: `${
                       ((Math.min(
-                        word.bbox.y1 + 40,
+                        word.bbox.y1,
                         imageSize.height
                       ) - word.bbox.y0) /
                         imageSize.height) *
