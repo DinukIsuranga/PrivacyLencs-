@@ -1,191 +1,110 @@
-# 🔍 PrivacyLens
-### Smart Personal Information Detection and Redaction Tool
+# PrivacyLens
 
-PrivacyLens is a privacy-focused web application designed to help users identify and redact sensitive personal information from images and PDF documents before sharing them.
+**Smart Personal Information Detection and Redaction Tool**
 
-The project aims to provide a simple and secure document privacy solution using browser-based OCR and pattern-matching techniques.
+PrivacyLens is an academic web application for reviewing personal information in images and PDF documents before sharing. It combines browser-based document previews, optical character recognition (OCR), and pattern matching to identify candidate identifiers.
 
----
+## Project links
 
-## 🎯 Project Overview
+- [Live website](https://privacy-lencs-jt4n.vercel.app/)
+- [GitHub repository](https://github.com/DinukIsuranga/PrivacyLencs-)
 
-Sharing documents online can unintentionally expose sensitive personal information such as National Identity Card (NIC) numbers, phone numbers, email addresses, and residential addresses.
+## Features
 
-PrivacyLens aims to reduce this risk by allowing users to upload documents, detect potentially sensitive information, review the detected content, and redact it before sharing.
+- Select image and PDF files for preview.
+- Navigate between PDF pages.
+- Extract text from images and PDF pages using OCR.
+- Identify candidate NIC numbers, email addresses, and phone numbers.
+- Review detected items and their highlights in the PDF prototype.
+- Export a visually marked PDF from the prototype.
 
-**Privacy First:** The project is designed around browser-based document processing, with the goal of keeping uploaded documents on the user's device rather than sending them to an external server.
+Detection can miss or incorrectly flag information. The visual PDF export is a prototype and has not been verified to permanently remove underlying content.
 
----
+### Planned improvements
 
-## ✨ Planned Features
+- Address detection and manual region selection
+- Broader OCR and detection evaluation
+- Further development of PDF export
 
-- 📤 **Document Upload** – Upload image and PDF files.
-- 👁️ **Document Preview** – Preview uploaded documents.
-- 🔎 **OCR Processing** – Extract text from images and PDF pages.
-- 🪪 **NIC Detection** – Identify potential National Identity Card numbers.
-- 📱 **Phone Number Detection** – Detect phone numbers.
-- 📧 **Email Detection** – Identify email addresses.
-- 📍 **Address Detection** – Explore detection of residential addresses.
-- 🖍️ **Manual Redaction** – Allow users to select and hide sensitive information.
-- 📄 **Secure PDF Export** – Export permanently redacted PDF documents.
-
-*Note: These are planned capabilities. Features will be marked as implemented as development progresses.*
-
----
-
-## 🛠️ Technologies
+## Technology stack
 
 | Technology | Purpose |
 |---|---|
-| React | User interface development |
-| TypeScript | Type-safe application development |
-| Vite | Development server and build tool |
-| Tesseract.js | Optical Character Recognition (OCR) |
-| PDF.js | PDF rendering and preview |
-| pdf-lib | PDF generation and export |
-| Regular Expressions | Pattern-based information detection |
-| HTML5 & CSS3 | Application structure and styling |
-| Lucide React | Icons and interface elements |
+| React and TypeScript | Interface and typed application components |
+| Vite | Development server and production builds |
+| Tesseract.js | OCR |
+| PDF.js | PDF preview and rendering |
+| pdf-lib | Prototype PDF output |
+| HTML and CSS | Page structure and styling |
+| Regular expressions | Structured pattern matching |
+| ESLint | Static code checks |
 
----
+## Run locally
 
-## 🏗️ Project Architecture
-
-PrivacyLens is planned as a frontend-focused application.
-
-```text
-PrivacyLens/
-│
-├── public/
-│
-├── src/
-│   ├── components/
-│   │   ├── FileUpload.tsx
-│   │   ├── DocumentPreview.tsx
-│   │   ├── DetectionResults.tsx
-│   │   └── RedactionTools.tsx
-│   │
-│   ├── services/
-│   │   ├── ocrService.ts
-│   │   ├── detectionService.ts
-│   │   └── redactionService.ts
-│   │
-│   ├── types/
-│   │   └── index.ts
-│   │
-│   ├── App.tsx
-│   ├── App.css
-│   └── main.tsx
-│
-├── index.html
-├── package.json
-└── README.md
-```
-
-*The architecture above represents the planned project structure and may change during development.*
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-Make sure you have installed:
-
-- Node.js
-- npm
-- Git
-
-### 1. Clone the repository
+Install Node.js, npm, and Git. Node.js 24 was used for local development.
 
 ```bash
 git clone https://github.com/DinukIsuranga/PrivacyLencs-.git
-```
-
-### 2. Navigate to the project directory
-
-```bash
 cd PrivacyLencs-
-```
-
-### 3. Install dependencies
-
-```bash
-npm install
-```
-
-### 4. Start the development server
-
-```bash
+npm ci
 npm run dev
 ```
 
-### 5. Open in your browser
+Open the local URL printed in the terminal, usually `http://localhost:5173`. OCR may need to download language assets on first use.
 
-Open the local URL displayed in your terminal, usually:
+## Available commands
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build` | Type-check and build production assets into `dist/` |
+| `npm run lint` | Run ESLint |
+| `npm run preview` | Preview the production build locally |
+
+## Project structure
 
 ```text
-http://localhost:5173
+src/
+├── assets/
+├── components/
+│   ├── FileUpload.tsx
+│   ├── OCRPanel.tsx
+│   ├── PDFOCRPanel.tsx
+│   └── PDFPreview.tsx
+├── services/
+│   ├── detectionService.ts
+│   └── ocrService.ts
+├── App.tsx
+├── App.css
+├── index.css
+└── main.tsx
 ```
 
----
+## Testing
 
-## 🔐 Privacy and Security
+The TypeScript production build and ESLint checks passed during local development. Manual testing was reported for file selection, previews, PDF navigation, and the OCR workflow. These checks do not establish detection accuracy across all documents.
 
-Privacy is a core design principle of PrivacyLens.
+## Deployment
 
-The project aims to:
+The project is configured for a Vite deployment on Vercel.
 
-- Process uploaded documents locally in the browser.
-- Avoid uploading users' private documents to external servers.
-- Apply permanent redaction to exported documents.
-- Prevent hidden original text from remaining accessible in redacted exports.
-- Give users control over detected and manually selected information.
+| Setting | Value |
+|---|---|
+| Framework | Vite |
+| Build command | `npm run build` |
+| Output directory | `dist` |
 
-Security and permanent redaction will be verified through testing during development.
+Import the GitHub repository into Vercel and deploy using these settings.
 
----
+## Developer
 
-## 🧪 Testing and Evaluation
-
-The detection system will be evaluated using a labelled sample dataset.
-
-The evaluation will consider:
-
-- Precision
-- Recall
-- F1-Score
-
-Detection performance will be measured separately for supported information types, including NIC numbers, phone numbers, and email addresses.
-
-Language support will be tested before claiming Sinhala and Tamil detection capabilities.
-
----
-
-## 📌 Project Status
-
-**Current Stage:** Initial Development
-
-PrivacyLens is currently under development. Features will be implemented and tested incrementally.
-
----
-
-## 👨‍💻 Developer
-
-**Dinuk Isuranga**
-
-Information Communication Technology Undergraduate  
+**Dinuk Isuranga**  
+Information and Communication Technology Undergraduate  
 University of Vavuniya, Sri Lanka
 
-- GitHub: [DinukIsuranga](https://github.com/DinukIsuranga)
-- LinkedIn: [Connect on LinkedIn](https://www.linkedin.com/in/dinuk-liyanawanni-arachchi-7a3497345/)
+- [GitHub](https://github.com/DinukIsuranga)
+- [LinkedIn](https://www.linkedin.com/in/dinuk-liyanawanni-arachchi-7a3497345/)
 
----
+## License
 
-## 📄 License
-
-This project is currently developed for academic purposes. A suitable open-source license may be added when the project licensing is finalized.
-
----
-
-⭐ If you find this project interesting, feel free to explore its development and progress!
+Developed for academic purposes. No open-source license has been selected yet.
